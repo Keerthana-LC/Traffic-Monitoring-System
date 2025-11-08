@@ -1,0 +1,99 @@
+#include <ESP8266WiFi.h>
+#include <FirebaseESP8266.h>
+
+const char* ssid = "Ranganath MD";
+const char* password = "12345678";
+#define FIREBASE_HOST "https://traffic-28089-default-rtdb.firebaseio.com/"
+#define FIREBASE_AUTH "VVWeTfPVCPNcQVXPFDY8UPVvea82"  // Your Firebase Database Secret
+
+FirebaseData firebaseData;
+FirebaseAuth auth;
+FirebaseConfig config;
+
+// Define the GPIO pins for the IR sensors
+const int irSensor1 = 5;  // GPIO5 (D1)
+const int irSensor2 = 4;  // GPIO4 (D2)
+const int irSensor3 = 0;  // GPIO0 (D3)
+
+void setup() {
+  // Initialize the IR sensor pins as inputs
+  pinMode(irSensor1, INPUT);
+  pinMode(irSensor2, INPUT);
+  pinMode(irSensor3, INPUT);
+
+  // Initialize serial communication
+  Serial.begin(9600);
+
+  // Connect to WiFi
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(1000);
+    Serial.print(".");
+  }
+  Serial.println("\nConnected to WiFi");
+
+  // Configure Firebase
+  config.host = FIREBASE_HOST;
+  config.signer.tokens.legacy_token = FIREBASE_AUTH;
+  Firebase.begin(&config, &auth);
+  Firebase.reconnectWiFi(true);
+  Firebase.setReadTimeout(firebaseData, 10000);
+}
+
+void loop() {
+  // Read the values from the IR sensors
+  int sensor1State = digitalRead(irSensor1);
+  int sensor2State = digitalRead(irSensor2);
+  int sensor3State = digitalRead(irSensor3);
+
+  // Determine the traffic status
+  String slotStatus;
+  if (sensor1State == LOW && sensor2State == LOW && sensor3State == LOW) {
+    slotStatus = "Heavy Traffic at Junction - Please change the route";
+    Serial.println("All 3 IR sensors detect heavy traffic at the junction.");
+  } else if (sensor1State == LOW) {
+    slotStatus = "Road 1 has Heavy Traffic";
+    Serial.println("IR Sensor 1 detects heavy traffic on Routet 1.");
+  } else if (sensor2State == LOW) {
+    slotStatus = "Road 2 has Heavy Traffic";
+    Serial.println("IR Sensor 2 detects heavy traffic on Route 2.");
+  } else if (sensor3State == LOW) {
+    slotStatus = "Road 3 has Heavy Traffic";
+    Serial.println("IR Sensor 3 detects heavy traffic on Route 3.");
+  } else {
+    slotStatus = "Minimal Traffic";
+  }
+
+  // Send sensor data to Firebase
+  if (Firebase.setInt(firebaseData, "/sensor/ir1", sensor1State)) {
+    Serial.println("Sensor 1 data sent to Firebase");
+  } else {
+    Serial.print("Error sending Sensor 1 data: ");
+    Serial.println(firebaseData.errorReason());
+  }
+
+  if (Firebase.setInt(firebaseData, "/sensor/ir2", sensor2State)) {
+    Serial.println("Sensor 2 data sent to Firebase");
+  } else {
+    Serial.print("Error sending Sensor 2 data: ");
+    Serial.println(firebaseData.errorReason());
+  }
+
+  if (Firebase.setInt(firebaseData, "/sensor/ir3", sensor3State)) {
+    Serial.println("Sensor 3 data sent to Firebase");
+  } else {
+    Serial.print("Error sending Sensor 3 data: ");
+    Serial.println(firebaseData.errorReason());
+  }
+
+  // Send traffic status to Firebase
+  if (Firebase.setString(firebaseData, "/traffic/status", slotStatus)) {
+    Serial.println("Traffic status sent to Firebase");
+  } else {
+    Serial.print("Error sending traffic status: ");
+    Serial.println(firebaseData.errorReason());
+  }
+
+  delay(500);
+}

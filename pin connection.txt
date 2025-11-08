@@ -1,0 +1,5 @@
+Green LEDs: Pins 2, 5, 8.
+Yellow LEDs: Pins 3, 6, 9.
+Red LEDs: Pins 10,11,12.
+Ultrasonic Trig Pins: Pins A0, A2, A4.
+Ultrasonic Echo Pins: Pins A1, A3, A5.
